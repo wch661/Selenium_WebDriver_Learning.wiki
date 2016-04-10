@@ -31,5 +31,6 @@
   
 
 ###翻译参考文献
-[1]卷1：第16章 Selenium WebDriver [http://www.ituring.com.cn/article/16152](http://www.ituring.com.cn/article/16152) 作者:NullPointer 
-[2][开源应用架构之​Selenium WebDriver（上）](http://www.infoq.com/cn/news/2011/06/selenium-arch) 作者:[崔康](http://www.infoq.com/cn/author/%E5%B4%94%E5%BA%B7)
+[1] [卷1：第16章 Selenium WebDriver](http://www.ituring.com.cn/article/16152) 作者:[NullPointer](http://www.ituring.com.cn/users/56841)
+ 
+[2] [开源应用架构之​Selenium WebDriver（上）](http://www.infoq.com/cn/news/2011/06/selenium-arch) 作者:[崔康](http://www.infoq.com/cn/author/%E5%B4%94%E5%BA%B7)
