@@ -19,16 +19,17 @@
   
   `type name=q Selenium WebDriver`
   
-  由于Selenium是纯粹用Javascript写出来的，为了避免陷入与浏览器安全性策略、Javascript 沙盒（Sandbox）之间的冲突，它的初步设计需要开发者掌握内核和在同一台服务器上作为被测试应用的他们的测试任务，这件事对开发者来说不一定实际且合理。更糟糕的是，即使一个开发者的集成开发环境给他们提供了能够很快操纵代码和导航一个大型的代码库的能力，HTML也没有这样的工具。以上清晰地表明了，维护一个就算只是中型的测试套件都是一件困难又痛苦的事情。
+  由于Selenium是纯粹用Javascript编写的，为了避免陷入与浏览器安全性策略、Javascript 沙盒（Sandbox）之间的冲突，它的最初设计要求开发者掌握Selenium Core和部署到同一台作为被测试应用的服务器上的测试脚本，这件事对开发人员来说不一定实际且合理。更糟糕的是，即使一个开发者的集成开发环境给他们提供了能够很快操纵代码和浏览一个大型的代码库的能力，对于HTML却没有相关的工具。以上清晰地表明了，维护一个就算只是中型的测试套件都是一件困难又痛苦的事情。
   
-  要解决上述困难还有其他未提到的一些问题，一个HTTP代理模式出世，这个代理模式让HTTP请求都能被Selenium截获。这种代理模式能够回避很多的“同主机源”策略的限制，这个策略使得一个浏览器不允许Javascript去调用除了当前页面已经被服务的服务器，而此代理模式减弱了这个策略的第一个缺陷。这种设计为编写Selenium这个与多种语言捆绑的工具开辟了新方法，他们其实只是需要能够向一个特定的URL发送HTTP请求。这个有线格式很多的效仿了Selenium Core的基于表格的语法，并且随着基于表格的语法演变成了被称作“Selenese”的语言。由于这种语言的绑定是在远端控制浏览器，所以这个工具也被称为“Selenium Remote Control”（Selenium远程控制）、或“Selenium RC”。
+  要解决上述困难还有其他一些问题，一个HTTP代理模式出世，这个代理模式使得HTTP请求都能被Selenium截获。使用这个代理模式能够回避“同主机源”策略的诸多限制，例如一个浏览器不允许Javascript去调用除了当前页面所在的服务器以外的任何东西，而此代理模式环节了这个策略的首要弱点。这种设计为编写Selenium这个与多种语言捆绑的工具开辟了新方法：它们其实只需要能够发送HTTP请求到一个特定的URL。这个有线格式很多的效仿了Selenium Core基于表格的语法，并且随着基于表格的语法演变成了被称作“Selenese”的语言。由于这种语言绑定是在远端控制浏览器，所以该工具也被称为“Selenium Remote Control”（Selenium远程控制）或“Selenium RC”。
   
-  当在开发Selenium时，ThoughtWorks公司里正酝酿着另一个浏览器自动化框架——Web Driver。WebDriver的源代码发布于2007年初。WebDriver是从一个希望从基本的测试工具中分割出端到端测试的项目工程中衍生出来的。通常，分割的实现是通过适配器模式的方法完成的。WebDriver产生于一贯在多个项目中运用这种方法训练出的洞察力，它最初只是HtmlUnit的包装纸。IE和Firefox浏览器在它发布之后迅速的支持了。
+  当在开发Selenium时，ThoughtWorks公司里正酝酿着另一个浏览器自动化框架——WebDriver。WebDriver的初代源代码发布于2007年初。WebDriver是从一个希望从底层测试工具中分离出端到端测试的项目工程中衍生出来的。通常，这种分离手段是通过适配器（Adapter）模式完成的。WebDriver产生于在多个项目中不断运用这种方法的实践应用，在最初只是一个对HtmlUnit的封装。工具发布后迅速的支持了IE和Firefox浏览器。
   
-  在WebDriver发布时，它和Selenium RC之间有显著的差异，虽然它们都是在提供浏览器自动化API的软件领域内的应用。对于用户来说，这两者的显著区别在于Selenium RC的API是基于字典的，它的所有方法都暴露在一个单类中，然而WebDriver的API更加面向对象化。另外，WebDriver只支持Java语言，然而Selenium RC提供大范围可供选择的语言。还有一个重要的技术上的不同，Selenium Core（RC的基础）在本质上是一个Javascript应用，运行在浏览器安全沙盒内部。WebDriver试着去把自己和浏览器绑定在一起，回避浏览器的安全模式，此举显著地增加了框架本身开发工作的成本。
+  在WebDriver最初发布时，它和Selenium RC之间存在显著的差异，虽然它们都属于浏览器自动化API的软件领域内的应用。对于用户来说，这两者的显著区别在于Selenium RC提供基于字典的API，它的所有方法在一个类中都是透明的，然而WebDriver的API更加面向对象化。另外，WebDriver只支持Java语言，然而Selenium RC提供共犯的可供选择的语言。还有一个重要的技术上的差异：Selenium Core（RC的基础）在本质上是一个Javascript应用，运行在浏览器安全沙盒内部。WebDriver则试着去把自己绑定到浏览器绑中，以回避浏览器的安全模式，代价是显著增加了框架本身开发工作的成本。
   
-  在2009年8月，宣布了这两个项目合并的消息，Selenium WebDriver就是两者合并后的项目。在我写这篇文章时，Selenium WebDriver已经支持了Java、C#、Python、Ruby这些语言的绑定。它提供了Chrome、Firefox、IE、Opera还有Android和iPhone上的各种浏览器的支持。它的姐妹项目（与它不保存在同一个源代码仓库中，但是与主项目密切合作）提供了Perl语言的绑定，一个在BlackBerry浏览器上的实现，和用来在持续集合服务器上运行的无合适的显示的“无头”WebKit。原来Selenium RC所使用的机理仍然保持者，并且在原来WebDriver能够支持的浏览器范围上又增加了更多可支持浏览器。
+  在2009年8月，两个项目宣布合并，Selenium WebDriver就是两者合并后的项目。在我写这篇文章时，Selenium WebDriver已经支持了包括Java、C#、Python、Ruby的语言绑定，提供了Chrome、Firefox、IE、Opera还有Android和iPhone上的各种浏览器的支持。它的关联项目，不保存在同一个源代码仓库中，但是与主项目密切合作，例如提供了Perl的语言绑定，在BlackBerry浏览器上的实现，和用来在持续集成的服务器上运行无法正常显示的测试集的“无头”WebKit。原来的Selenium RC所使用的机理仍然保持者，帮助在原来WebDriver不支持的浏览器上提供支持。
   
 
 ###翻译参考文献
 [1]卷1：第16章 Selenium WebDriver [http://www.ituring.com.cn/article/16152](http://www.ituring.com.cn/article/16152) 作者:NullPointer 
+[2][开源应用架构之​Selenium WebDriver（上）](http://www.infoq.com/cn/news/2011/06/selenium-arch) 作者:[崔康](http://www.infoq.com/cn/author/%E5%B4%94%E5%BA%B7)
