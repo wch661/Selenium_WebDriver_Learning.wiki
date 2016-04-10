@@ -8,7 +8,8 @@
 
   本章撰写于2010年末，Selenium2.0版本外部测试时期。如果你是在这以后阅读这本书，Selenium的架构会有所演进，你会看到本章所描述的架构的	选择是如何被展开。如果你是在这之前阅读这本书，恭喜你！你成功get了一个时光机。你能给我些彩票的中奖号码吗？
 
-###发展历程
+###16.1. 发展历程
+  
   Jason Huggins在2004年开启了Selenium项目，当时他正在ThoughtWorks公司为一个内部的Time and Expenses （T&E）系统工作，这个系统的编写大量的运用了Jacascript。虽然IE浏览器在当时是主流浏览器，ThoughtWorks还是用了多种可选择的浏览器（特别是Mozilla系列），并且当T&E软件不能在他们选择的浏览器上工作时会生成Bug报告。那个时期的开源测试工具，要么只能处理单个浏览器（特别是IE），要么只能处理模拟浏览器（比如HttpUnit）。一个商用工具许可证的花费差不多能花光一个内部小规模项目的有限预算，所以当时没有多少可用的测试工具可供选择。
   
   由于自动化的困境，测试工作通常都依赖于手动测试。当一个开发队伍非常小或者软件发布非常的频繁时，这种方法不具有可扩展性。另外，要求人们逐句执行一个本可以自动化运行的脚本是对人力资源的一种浪费。更直白的说，对于一个反复的枯燥的任务，人为处理较机器处理来说效率更低且错误更多。手工测试测试不是一个好的选择。
@@ -28,6 +29,20 @@
   在WebDriver最初发布时，它和Selenium RC之间存在显著的差异，虽然它们都属于浏览器自动化API的软件领域内的应用。对于用户来说，这两者的显著区别在于Selenium RC提供基于字典的API，它的所有方法在一个类中都是透明的，然而WebDriver的API更加面向对象化。另外，WebDriver只支持Java语言，然而Selenium RC提供共犯的可供选择的语言。还有一个重要的技术上的差异：Selenium Core（RC的基础）在本质上是一个Javascript应用，运行在浏览器安全沙盒内部。WebDriver则试着去把自己绑定到浏览器绑中，以回避浏览器的安全模式，代价是显著增加了框架本身开发工作的成本。
   
   在2009年8月，两个项目宣布合并，Selenium WebDriver就是两者合并后的项目。在我写这篇文章时，Selenium WebDriver已经支持了包括Java、C#、Python、Ruby的语言绑定，提供了Chrome、Firefox、IE、Opera还有Android和iPhone上的各种浏览器的支持。它的关联项目，不保存在同一个源代码仓库中，但是与主项目密切合作，例如提供了Perl的语言绑定，在BlackBerry浏览器上的实现，和用来在持续集成的服务器上运行无法正常显示的测试集的“无头”WebKit。原来的Selenium RC所使用的机理仍然保持者，帮助在原来WebDriver不支持的浏览器上提供支持。
+  
+###16.2. 关于专业术语的题外话
+  
+  不幸的是，Selenium项目使用了很多的术语。回顾一下我们已经提到过的术语：
+  
+  * Selenium Core是原Selenium实现的核心部分，是一个用于控制浏览器的Javascript的脚本集。常简称为“Selenium”或是“Core”。
+  
+  * Selenium RC 是Selenium Core的语言绑定的名字，一般性的却又令人疑惑的简称为“Selenium”或是“RC”。这部分现在已经被Selenium WebDriver所替代，通过将RC的API改名为“Selenium 1.x API”。
+  
+  * Selenium WebDriver与RC的功能相似，且包含了原1.x的绑定件。1.x绑定件指的是语言绑定和个别浏览器控制代码的实现。一般把这部分简称为“WebDriver”，有时也称作Selenium 2. Doubtless，以后将简称为“Selenium”。
+
+  精明的读者会注意到“Selenium”这个称号所指广泛。幸运的是，文章一般都会清楚的表明所指的是哪个Selenium。
+  
+  最后，还有个常用词，我只能用直白的介绍：“driver”是WebDriver的API中的一个特定的实现的名字。例如，Firefox driver，IE driver。
   
 
 ###翻译参考文献
