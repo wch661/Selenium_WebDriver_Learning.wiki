@@ -140,15 +140,19 @@
   
 >   想象一个简化的`Shop`类。每天，它需要重新进货，并向跟它合作的`Stockist`提供新的货物。每个月，它需要支付工资和税。为了讨论的方便，我们想象一下，这里使用一个`Accountant`类。一种模拟的方法是这样的
   
->   `public interface Shop { void addStock(StockItem item, int quantity); Money getSalesTotal(Date startDate, Date endDate); }`
+>   `public interface Shop { void addStock(StockItem item, int quantity); `
+
+>   `  Money getSalesTotal(Date startDate, Date endDate); }`
   
 >   对于划分Shop、Accountant、Stockist这三个定义之间的界限的时候，我们有两个选择。我们可以像图16.1中的那样，划出一条理论上的分界线。
   
 >   这意味着`Accountant`类和`Stockist`类都要接受一个`Shop`类作为参数传递给他们各自的方法。缺点会计是不一定真的想要堆上架，并且让分销商意识到商店在价格上提高了很多不是一个好的实现。因此，一个更好的分界线是像图16.2那样的，我们需要两个由商店来实现的接口，但是这两个接口明确的定义了商店是一个需要满足会计的分销商的角色。以下是基于角色的接口：
 
->   `public interface HasBalance { Money getSalesTotal(Date startDate, Date endDate); }
->   public interface Stockable { void addStock(StockItem item, int quantity); }
->   public interface Shop extends HasBalance, Stockable { } `
+>   `public interface HasBalance { Money getSalesTotal(Date startDate, Date endDate); }`
+
+>   `  public interface Stockable { void addStock(StockItem item, int quantity); }`
+
+>   `  public interface Shop extends HasBalance, Stockable { } `
 
 
 ***
@@ -182,6 +186,53 @@
   有一个我认为我们的API设计的非常差的地方。我们有一个叫做`RenderedWebElement`的接口，它包含一个奇怪的方法杂烩，用于查询元素的渲染状态(`isDisplayed`, `getSize` and `getLocation`)、在元素上执行操作（`hover`，拖放方法），还有一个便于得到特定的CSS属性值的方法。这个接口存在的原因是，HtmlUnit驱动不会暴露需要的信息，但是Firefox和IE的驱动会。一开始只有第一套方法，但是在我深刻的思考希望这个API该如何发展下去之前，我们就已经增加了其他的方法。这个接口现在已众所周知，所以要把这个API的丑陋的但是已经被广泛使用的一角保留下来，还是要尝试把它删除，是一个艰难的选择。
 
   从一个实现者的角度来看，与浏览器绑定的太紧也是一个设计的缺陷，虽然这是不可逃避的设计。要支持一个新的浏览器显然需要付出努力，接着要让它正确运行需要付出更多。举一个具体的例子，chrome的驱动器经历了四次的整体重写，IE的驱动器也有三次的主体部分的重写。与浏览器绑定紧密的好处在于能够提供更多的控制。
+
+###16.5. 层次与Javascript
+
+  一个浏览器自动化工具本质上是建立在三个动态部件上：
+
+  * 询问DOM的一种方式
+  * 用于执行Javascript的机制
+  * 模拟用户输入的一些方法
+
+  本小节主要介绍第一个部分：提供一种询问DOM的机制。浏览器的通用语言是Javascript，所以它应该是一种理想的用来询问DOM的语言。虽然这个选择看上去是显然的，当考虑到Javascript的时候，却导致了一些有趣的挑战和需要平衡的竞争需求。
+
+  像大多数的大型项目一样，Selenium使用了分层结构的库。最底层是Google的Closure Library，它提供的原语和模块化机制允许源文件尽可能的小而集中。往上一层是一个实用函数库，提供了从简单的任务，比如获取一个属性的值，通过判断一个元素对某个终端用户是否可见，到复杂得多的一个动作，比如使用一个合成事件来模拟点击动作。在项目中，这些被视为提供了浏览器自动化的最小单位，因此被称为浏览器自动化原子(Browser Automation Atoms)或原子(atoms)。最后，为了满足WebDriver和Core的API，提供了一个整合了原子的适配器层。
+
+  此处应有图
+
+  [Selenium Javascript库的层次结构]
+
+  选择Closure库是由于以下几个原因。最主要的原因是Closure的编译器理解这个库所使用的模块化技术，Closure的编译器是一个针对以Javascript为输出语言的编译器。“编译(Compilation) ”可以像决定文件依赖顺序、链接文件并漂亮的把它们打印出来一样简单，也可以像预先优化和删除死码(dead code)一样复杂。另一个不可否认的优点是，项目组做Javascript这一部分编码的部分成员非常熟悉Closure库。
+
+  由于询问DOM的需求所在，这个代码的“原子”库普遍地使用于整个项目中。对于RC和那些主要用Javascript编写的driver来说，这个库被直接的一般性的编译成了一个统一的脚本。对于用Java编写的driver来说，在WebDriver的适配器层的个别函数的编译被全面优化，生成的Javascript被当做资源包括进JAR包中。对于用C的变体写的driver，比如iPhone和IE的driver，不仅仅是个别的函数的编译被全面优化，生成的输出被转化为固定定义头，根据需求这个头部通过driver的一般Javascript执行机理运行。虽然看上去有点奇怪，但是它使得Javascript不需要在多个位置上暴露源码，就能压入底层driver中。
+
+  由于这些原子的广泛使用，不同浏览器之间行为的一致性可以被确保，且由于这些库使用Javascript便携的，不用提升权限就能执行开发周期，简单又快速。Closure库可以支持动态绑定，因此Selenium的开发者只需要编写一个测试脚本并加载到浏览器中，根据要求修改代码并点击刷新按键。一旦一个测试脚本在一个浏览器中通过测试，就很容易把它加载到别的浏览器中，并且一定能通过。由于Closure库在将浏览器之间的不同之处抽象出来的方面做得很好，虽然知道在每一个支持的浏览器上都持续的运行这些测试套件的构建是很令人安心的，但是这是往往不够的。
+
+  原始的Core和WebDriver有很多代码等同的部分，即在稍微不同的方式下实现了同样的功能的代码。当我们开始实现原子的时候，代码被梳理，试图找到“最佳”的功能。毕竟这两个项目都已经被广泛使用了，并且它们的代码都非常健壮，所以如果把两个项目都丢弃从头开始，是非常浪费且愚蠢的。由于每个原子都被提取了，在会被使用的每个点都被识别出来并转化为使用原子。比如，Firefox的driver中的getAttribute方法从大约50行的代码缩减到6行，包括空行：
+
+  `FirefoxDriver.prototype.getElementAttribute = function(respond, parameters) {`
+
+  `  var element = Utils.getElementAt(parameters.id, respond.session.getDocument());`
+
+  `  var attributeName = parameters.name;`
+
+  `  respond.value = webdriver.element.getAttribute(element, attributeName); respond.send(); };`
+
+  上面的第二行到最后一行，就是`respond.value`被分配到的地方，使用了原子的WebDriver库。
+
+  原子是这个项目的几个架构主题的一个实际演示。当然，他们倾向于用Javascript来实现API。更好的是，相同的库通过代码库来共享；当一个bug需要通过多个实现来检查并修正时，现在只需要在一个地方修正bug就够了，这减少了修改的成本，提高了稳定性和高效性。原子也让项目的巴士因素的优势增加了。当一个普通的Javascript单元测试脚本可以用来检查修改工作时，加入一个开源项目的障碍比起过去需要了解每个driver是如何实现的要减少很多。
+
+  使用原子还有一个好处。一个模仿了现有的RC实现，但是依赖于Webdriver的层次，对于在受控的情况下寻求迁移到新的WebDriver的API的方法的项目组来说是一个重要的工具。但是在Selenium Core原子化的情况下，可以从它来逐个编译每个函数，这让编写这个模仿层的任务变得更简单更精确。
+
+  不用说，采用这种方法也有缺点。最主要的是，把Javascript编译成C的`const`是一件非常奇怪的事，这常常阻挡了想要来写C的新的项目的贡献者。而且，拥有所有浏览器的每个版本，并且愿意把所有的测试脚本在这些浏览器上都运行一遍的开发者非常的稀少，一个可能发生的情况是，有人不小心在一个意想不到的地方引起了复原事件，需要花一些来发现这个问题，特别是当一个连续的构建正处于片状时。
+
+  由于原子照标准在浏览器之间返回值，但还是有可能返回一些意料之外的值。比如，这段HTML代码：
+
+  `<input name="example" checked>`
+
+  `checked`属性的值依赖于使用的浏览器。原子标准化了这一点，还有其他定义在HTML5规范中的布尔属性，只能是”true”或“false”。当这个原子被引入代码库时，我们发现很多地方，人们都在做关于返回值类型应该是什么的浏览器相关的假设。当一个值被固定下来时，我们将要花费很长时间来向大家解释发生了什么，为什么设置这个值。
+
 
 ###翻译参考文献
 [1] [卷1：第16章 Selenium WebDriver](http://www.ituring.com.cn/article/16152) 作者:[NullPointer](http://www.ituring.com.cn/users/56841)
