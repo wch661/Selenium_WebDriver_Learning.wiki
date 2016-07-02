@@ -195,7 +195,7 @@
   * 用于执行Javascript的机制
   * 模拟用户输入的一些方法
 
-  本小节主要介绍第一个部分：提供一种询问DOM的机制。浏览器的通用语言是Javascript，所以它应该是一种理想的用来询问DOM的语言。虽然这个选择看上去是显然的，当考虑到Javascript的时候，却导致了一些有趣的挑战和需要平衡的竞争需求。
+本小节主要介绍第一个部分：提供一种询问DOM的机制。浏览器的通用语言是Javascript，所以它应该是一种理想的用来询问DOM的语言。虽然这个选择看上去是显然的，当考虑到Javascript的时候，却导致了一些有趣的挑战和需要平衡的竞争需求。
 
   像大多数的大型项目一样，Selenium使用了分层结构的库。最底层是Google的Closure Library，它提供的原语和模块化机制允许源文件尽可能的小而集中。往上一层是一个实用函数库，提供了从简单的任务，比如获取一个属性的值，通过判断一个元素对某个终端用户是否可见，到复杂得多的一个动作，比如使用一个合成事件来模拟点击动作。在项目中，这些被视为提供了浏览器自动化的最小单位，因此被称为浏览器自动化原子(Browser Automation Atoms)或原子(atoms)。最后，为了满足WebDriver和Core的API，提供了一个整合了原子的适配器层。
 
@@ -232,6 +232,111 @@
   `<input name="example" checked>`
 
   `checked`属性的值依赖于使用的浏览器。原子标准化了这一点，还有其他定义在HTML5规范中的布尔属性，只能是”true”或“false”。当这个原子被引入代码库时，我们发现很多地方，人们都在做关于返回值类型应该是什么的浏览器相关的假设。当一个值被固定下来时，我们将要花费很长时间来向大家解释发生了什么，为什么设置这个值。
+
+###16.6. 远程的driver，特别是Firefox的driver
+
+  远程的WebDriver本来是一个众人称赞的RPC机制。自从我们引进了一个关键的机制，用于减少WebDriver的维护开销，通过提供一个语言绑定件都能编写的统一的接口。尽管我们已经尽可能的把逻辑从语言绑定件中抽取出来，放在driver中，但是当每个driver需要通过一个特殊的协议进行交流时，在语言绑定件中依然需要重复很多的代码。
+
+  当我们需要与运行在程序外的一个浏览器实例进行交流时，都需要使用远程WebDriver协议。设计这个协议需要考虑多方面，大多数是技术方面的问题，但是对于一个开源软件，还需要考虑社会层面上的问题。
+
+  任何的RPC机制都被分为两个部分：传输和解码。我们知道，无论我们怎么实现远程WebDriver协议，我们作为客户端需要在每个我们使用的语言上都支持这两个方面。第一次设计是作为Firefox driver的一部分开发的。
+
+  Mozilla，也包括Firefox的，总是被看作是由它们的开发者所提供多平台的应用程序。为了便于开发，Mozilla创建了一个由Microsoft的COM所启发而成的一个框架，COM由于允许组件和被构建和螺栓连接在一起而被称为XPCOM(跨平台的，COM)。一个XPCOM接口使用IDL声明，并且有C和Javascript语言以及其他语言的语言绑定件。由于XPCOM用于构造火狐，又因为XPCOM有javascript绑定，可以利用XPCOM对象对Firefox扩展。
+
+  普通的Win32 COM允许接口被远程访问。也有计划将这个功能添加到XPCOM，达林·费舍尔增加了一个XPCOM ServerSocket的实施促成了此功能的实现。虽然D-XPCOM计划没有能够实现，但他像一个附录中，残留的基础设施仍然存在。我们注意到这一优势，并在包含所有控制Firefox的逻辑的Firefox定制扩展中，创建了一个非常基本的服务器。使用的协议最初是基于文本和面向行为主，所有的字符串为UTF-2编码。每个请求或响应开始与一个数字，表明在得出请求或应答已发送的结论之前，有多少新行需要记录。至关重要的是，该方案很容易在Javascript实现，因为SeaMonkey（当时Firefox的Javascript引擎）把JavaScript字符串作为内部16位无符号整数存储。
+
+  虽然把玩原始套接字上的自定义编码协议是用来打发时间的一个有趣的方式，但它有几个缺点。自定义的协议没有广泛可用的库，所以它是需要从基层构建起来的，而且是我们希望支持每个语言都要实现一次。这个增加编写的代码的要求，将不太可能让较多的开源贡献者参与新的语言绑定的开发。此外，虽然面向行的协议是很好，但当我们只发送关于基于文本的数据的时候，它将会在我们想发送图像（如屏幕截图）之类的时候带来的问题， 
+
+  这个最初的RPC机制很明显很快的就被认为是不实际的。幸运的是，有一个著名的运输是几乎在每一种语言的广泛采用和支持我们想做什么就做什么那就是：HTTP。
+
+  一旦我们决定使用HTTP作为输送机制，也可以提出，下一步需要选择的是，是否使用单一终点（SOAP）或多个端点（REST中的样式）。原Selenese的协议使用单一的终点和在查询字符串有编码的命令和参数。尽管这种方法效果很好，但是“感觉”不对：我们有一个能够在浏览器中连接到远程的webdriver实例，以便于查看服务器状态的愿景。我们最终选择了我们称之为“REST-ish”的方法：使用HTTP的动词来帮助提供，这意味着多个端点的URL，但打破真正的RESTful系统所需的诸多约束，特别是围绕状态和高速缓存能力的定位，主要是因为只有一个定位能够使得该应用程序的存在有意义。
+
+  虽然HTTP可以轻松的支持基于内容类型协商的多种编码数据的方法，我们认为我们需要一个远程的Webdriver协议的实现能够一起工作的规范形式。很明显我们能选择的不多：HTML，XML或JSON。我们很快排除了XML：虽然这是一个完全合理的数据格式，并且几乎每一个语言都有支持它的库，我对于它在开源社区中是否受欢迎的看法是，人们并不喜欢使用它。此外，虽然返回的数据将共用一个共同的“形状”但要添加附加字段是很容易的，而且是完全有可能的。虽然这些扩展可以用XML命名空间来建模，这将开始给客户端代码引入更多的复杂性：这种事情是我们极力避免。 因此XML是一种被放弃了的选择。 HTML也真的不是一个很好的选择，因为我们需要能够定义我们自己的数据格式，虽然嵌入式微格式可能已经被设计出来，并能够像用锤子来敲鸡蛋一样的使用。
+
+  最后一种可能的选择是Javascript Object Notation（JSON）。浏览器可以将字符串转换成一个对象，通过两种方式：直接调用EVAL对象；或者，在最新的浏览器上，可以用最原始的设计来把一个JavaScript对象转化为一个字符串，或反过来转化，安全又无副作用。从实用的角度来看，JSON是一种流行的数据格式，拥有可用于处理几乎所有的语言的库，时尚的年轻人都喜欢使用。一个简单的选择。
+
+  因此，第二代远程WebDriver的协议使用HTTP，因为HTTP的翻译机制和用UTF-8作为默认编码方案对JSON编码。UTF-8被选为默认编码方式，使客户可以很容易地用对Unicode的支持有限的语言编写，因为UTF-8与ASCII向后兼容。发送到服务器的命令使用URL来确定要发送哪些命令，为数组中的命令编码参数。
+
+  例如一个`WebDriver.get("http://www.example.com")`的调用对应于一个POST请求的URL编码会话ID并以“/url”结尾，有一个像是{[}'http://www.example.com'{]}的属性数组。返回的结果是一个较为结构化，并有占位符的返回值和错误代码。不就之后，远程协议的第三次迭代出现，它取代了参数要求的阵列命名参数的字典。这有使调试请求变得显著容易的优点，并除去客户误错序参数的可能性，使得系统作为一个整体更健壮。当然，决定使用正常的HTTP错误代码，以表明最合适的方式的一定的返回值和回应；例如，如果用户试图调用一个无任何映射到的URL时，或者当我们想表明“空响应”时。
+
+  远程的WebDriver协议具有两层错误处理，一个用于无效的请求，和一个用于失败的命令。无效的请求的一个例子，对于未在服务器上的资源，或者该资源不理解的动词（例如发送一个DELETE命令到用于处理当前页面的URL中的资源上）。在这种情况下，一个正常的HTTP的4xx响应被发送。对于失败的命令，响应错误代码为500（“内部服务器错误”），并返回的数据中包含的什么地方出了错的更详细的描述。
+
+  当一个响应包含从服务器发送的数据，它需要一个JSON对象的形式：
+
+  * 关键词描述
+
+sessionId：服务器所使用的不透明句柄来确定路由会话特定的命令。Status：数字状态代码总结命令的结果。非零值表明命令失败。value响应JSON值。一个响应的例子：
+
+  `{ sessionId: 'BD204170-1A52-49C2-A6F8-872D127E7AE8', status: 7, value: 'Unable to locate element with id: foo' }`
+
+  如你所见，我们在响应中进行状态码的编码，用一个表示某物已经可怕出差错的一个非零值。 IE的driver是第一次使用状态码，并在有线协议中使用的值反映这些。因为所有错误代码在driver之间是一致的，所以在所有用一个特定的语言辨析的驱动器之间可以共用错误处理码，这使得客户端实施者工作更简单。
+
+  远程服务器的WebDriver简直是一个Java servlet充当多路复用器，路由，接收到合适的webdriver实例的任何命令。它的那种，一个二年级研究生可以写的东西。 Firefox的驱动程序还实现了远程webdriver的协议，它的结构更加有趣，让我们通过跟着请求从语言绑定到后端调用，直到它返回给用户。
+
+  假设我们使用的是Java，而“元素”是WebElement的一个实例，这一切从这里开始：
+
+  `element.getAttribute("row");`
+
+  在内部，元素具有不透明“ID”，服务器端用以确定我们正在谈论哪个元素。为了讨论的方便，我们会想象它的值为“some_opaque_id”。这被编码成一个带有`Map`的Java `Command` 对象持有（现名为）参数`id`用于元素ID，参数`name`用于被查询的属性的名称。
+
+  表格中的快速查找表明了正确的URL是：
+
+  `/session/:sessionId/element/:id/attribute/:name`
+
+  假设以冒号开始URL的任何部分是一个需要替换的变量。我们已经被赋予了`id`和`name`参数，并且`sessionId`是用于当一台服务器可以同时处理多个会话（其中Firefox的驱动程序不能）时，进行路由的另一种不透明的句柄。此URL通常因此扩展为类似于：
+
+  `http://localhost:7055/hub/session/XXX/element/some_opaque_id/attribute/row`
+
+  顺便说一句，WebDnriver的远程有线协议最初是与URL模板作为一个RFC草案被提出的同一时间开发的。两个我们指定的URL和URL模板的方案允许变量在URL中进行扩展（因此而得）。可悲的是，虽然URL模板在同一时间提出，但我们在当天较晚时才意识到他们之间的联系，因此它们不是用来形容有线协议。
+
+  因为我们执行的方法是幂等[4]，HTTP的正确的使用方法是GET。我们委托一个Java库，来处理HTTP（Apache的HTTP客户端）调用服务器。
+
+  此处应有图
+
+  [图16.4：Firefox的驱动程序体系结构概述]
+
+  FireFox的driver被实现为Firefox扩展，其中在图16.4中展示出的基本设计，有点不同寻常，它具有一个嵌入式HTTP服务器。虽然最初我们使用的是一个我们自己已经建立的，写XPCOM的HTTP服务器是不是我们的核心竞争力之一，所以当机会出现，我们用由Mozilla自己写的一个基本的HTTPD取而代之。请求被HTTPD接受后，几乎马上传递给一个`dispatcher`对象。
+
+  调度员接管支持的一个已知的URL列表的请求和迭代，试图找到一个能匹配请求的URL。该匹配是通过在客户端的变量插值的知识完成的。一旦找到精确匹配，包括动词使用，一个表示了要执行的命令的JSON对象被构造出来。在我们的例子中，它看起来像：
+
+  `{ 'name': 'getElementAttribute', 'sessionId': { 'value': 'XXX' }, 'parameters': { 'id': 'some_opaque_key', 'name': 'rows' } }`
+
+  这是那么作为一个JSON字符串到我们已经编写并命名为CommandProcessor的自定义XPCOM组件的过度。代码如下：
+
+  `var jsonResponseString = JSON.stringify(json);`
+  `var callback = function(jsonResponseString) { var jsonResponse = JSON.parse(jsonResponseString);`
+  `if (jsonResponse.status != ErrorCode.SUCCESS) { response.setStatus(Response.INTERNAL_ERROR); }`
+  `response.setContentType('application/json'); response.setBody(jsonResponseString); response.commit(); };`
+  `// Dispatch the command. Components.classes['@googlecode.com/webdriver/command-processor;1']. getService(Components.interfaces.nsICommandProcessor). execute(jsonString, callback);`
+
+  这里的代码相当多，但其中有两个关键点。首先，把上面的一个对象转换为一个JSON字符串。其次，传递一个回调到出发HTTP响应发送excute方法。
+
+  命令处理器的Execute方法查找“名称”，以确定调用哪个函数，它然后执行。给这个实施函数的第一个参数是一个“`respond`”的对象（这么命名是因为它原来只有用于将响应发送回给用户的功能），它不仅封装了可能被发送的可能的值，而且还具有允许响应被回填给用户和机制，以找到DOM的信息。第二个参数是上面看到的`parameters`对象的值（在上面的例子中是`id`和`name`）。这个方案的优点是，每个功能具有一个统一的接口，对应了在客户端使用的结构。这意味着，用于考虑每一侧代码中的思维模型是相似的。这里是`getAttribute`的底层实现，已在16.5节看到过：
+
+  `FirefoxDriver.prototype.getElementAttribute = function(respond, parameters) {`
+  `var element = Utils.getElementAt(parameters.id, respond.session.getDocument());`
+  `var attributeName = parameters.name;`
+  `respond.value = webdriver.element.getAttribute(element, attributeName); respond.send(); };`
+
+  为了使元件的引用一致，第一行简单地查找由不透明的ID在一个高速缓存中提到的元件。在Firefox的driver中，不透明的ID是一个UUID，“告诉缓存”是一个简单的映射。
+
+  该`getElementAt`方法还检查是否被引用的元件都已知并且附加到DOM。如果任何检查失败，ID从缓存中删除（如果需要），并抛出一个异常返回给用户。
+
+  倒数第二行利用前面讨论过的浏览器自动化的原子，此时编译为一个单一脚本并加载作为扩展的一部分。
+
+  在最后一行，send方法被调用。这确实一个简单的检查，以确保在它调用提供给执行方法的回调之前，只`send`一个响应一次。该响应以一个JSON字符串的形式被发送回用户，它注入一个对象，看起来像这样（假设`getAttribute`返回“7”，这意味着该元素未发现）：
+
+  `{ 'value': '7', 'status': 0, 'sessionId': 'XXX' }`
+
+  Java客户端接着检查状态字段的值。如果该值不为零，它的数值状态代码转换为正确类型的异常并抛出，使用“value”字段帮助设置向用户发送的消息。如果状态是零，“value”字段的值被返回给用户。
+
+  大多数这使得一定的意义，但有一件一个精明的读者都会提出的问题：为什么调度员在调用execute方法之前将它有的对象转换成一个字符串？
+
+  这样做的原因是，Firefox Driver也支持运行用纯的Javascript编写的测试。通常情况下，这将是一个非常难以支持的事情：测试都是在浏览器的JavaScript安全沙箱的上下文中运行，因此可能不能做一系列在测试中有用的事情，如在域或上传文件之间切换。WebDriver的Firefox扩展，于是提供了从沙盒的逃脱的窗口。它通过添加一个`webdriver`属性到文档元素宣布了它的存在。WebDriver的Javascript API使用这个作为一个指标，用于添加JSON序列化的命令对象作为文档元素上的`commad`属性的值，触发一个自定义的`webdriverCommand`事件，和监听同样的元素的`webdriverResponse`事件，它在`response`属性被设置的时候会被通知。
+
+  这表明，在安装了WebDriver扩展件的Firefox的副本中，浏览网页是一个非常糟糕的主意，因为它使得随便一个人都可以很轻松的远程控制浏览器。
+
+  在幕后，有一个DOM传信者，等待`webdriverCommand`读取序列化的JSON对象，并调用命令处理器的Execute方法。这时候，回调是一个简单的设置文档元素的`response` 属性，然后触发预期`webdriverResponse`事件。
 
 
 ###翻译参考文献
